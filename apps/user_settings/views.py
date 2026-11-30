@@ -1,20 +1,19 @@
-from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import render
+
 from .models import UserSettings
 
-# Create your views here.
+
 @login_required
 def settings_view(request):
-    settings_obj, _ = UserSettings.objects.get_or_create(user=request.user)
-    message = None
+    settings_obj, _ = UserSettings.objects.get_or_create(
+        user=request.user, defaults={'dark_mode': False}
+    )
 
-    if request.method == "POST":
-        settings_obj.dark_mode = request.POST.get("dark_mode") == "on"
-        settings_obj.email_notif = request.POST.get("email_notif") == "on"
-        settings_obj.save()
-        message = "Settings saved successfully!"
+    if request.method == 'POST':
+        settings_obj.dark_mode = request.POST.get('dark_mode') == 'true'
+        settings_obj.save(update_fields=['dark_mode'])
+        return JsonResponse({'dark_mode': settings_obj.dark_mode})
 
-    return render(request, "user_settings/settings.html", {
-        "settings": settings_obj,
-        "message": message
-    })
+    return render(request, 'user_settings/settings.html', {'settings': settings_obj})

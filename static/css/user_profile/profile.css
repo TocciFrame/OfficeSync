@@ -118,3 +118,26 @@ body {
 .save-profile-btn:hover {
     background-color: var(--accent-red-hover);
 }
+
+.form-field-item input[readonly] {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+.form-field-item select:focus {
+    border-color: var(--accent-red);
+}
+
+.field-hint {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.field-error {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.75rem;
+    color: #f87171;
+}

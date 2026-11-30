@@ -40,3 +40,31 @@
 .topbar-brand .brand-name {
     font-size: 1rem;
 }
+
+/* Flash messages (Django messages framework) */
+.flash-stack {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(92vw, 420px);
+}
+
+.flash {
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid #10b981;
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    font-size: 0.85rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.flash-error { border-left-color: #ef4444; }
+.flash-warning { border-left-color: #f59e0b; }
+.flash-info { border-left-color: #3b82f6; }

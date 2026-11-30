@@ -1,7 +1,10 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout, get_user_model
+from django.conf import settings
 from django.contrib import messages
+from django.views.decorators.http import require_POST
 from apps.user_profile.models import StudentProfile, FacultyProfile
+from apps.user_settings.models import UserSettings
 from .forms import LoginForm, RegisterForm
 
 User = get_user_model()
@@ -95,14 +98,21 @@ def register_view(request):
                     department=form.cleaned_data['department']
                 )
 
+            # New accounts start in light mode (dark_mode = False).
+            UserSettings.objects.create(user=user, dark_mode=False)
+
             messages.success(request, "Account created successfully! Please log in.")
             return redirect('authentication:login')
     else:
         form = RegisterForm()
 
-    return render(request, 'authentication/register.html', {'form': form})
+    return render(request, 'authentication/register.html', {
+        'form': form,
+        'email_domains': getattr(settings, 'INSTITUTIONAL_EMAIL_DOMAINS', []),
+    })
 
 
+@require_POST
 def logout_view(request):
     logout(request)
     messages.info(request, "You have been logged out.")

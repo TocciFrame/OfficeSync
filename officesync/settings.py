@@ -147,3 +147,11 @@ LOGOUT_REDIRECT_URL = 'authentication:login'
 LOGIN_URL = 'authentication:login'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Institutional email domains allowed to register (comma-separated in .env).
+# Set it to an empty value to accept any email address.
+INSTITUTIONAL_EMAIL_DOMAINS = [
+    d.strip().lower().lstrip('@')
+    for d in os.environ.get('INSTITUTIONAL_EMAIL_DOMAINS', 'cit.edu').split(',')
+    if d.strip()
+]

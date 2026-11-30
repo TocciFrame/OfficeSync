@@ -9,6 +9,13 @@ class FacultyStatus(models.Model):
         ('OUT', 'Out of Office'),
     ]
 
+    STATUS_ICONS = {
+        'IN_OFFICE': 'fa-door-open',
+        'IN_CLASS': 'fa-chalkboard-user',
+        'ON_BREAK': 'fa-mug-hot',
+        'OUT': 'fa-door-closed',
+    }
+
     faculty = models.OneToOneField(
         FacultyProfile, 
         on_delete=models.CASCADE, 
@@ -26,6 +33,10 @@ class FacultyStatus(models.Model):
 
     class Meta:
         db_table = 'dashboard_faculty_status'
+
+    @property
+    def icon_class(self):
+        return self.STATUS_ICONS.get(self.status, 'fa-circle-question')
 
     def __str__(self):
         return f"{self.faculty.user.get_full_name() or self.faculty.user.username} - {self.status}"

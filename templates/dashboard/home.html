@@ -5,8 +5,8 @@
 
 {% block extra_head %}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{% static 'css/dashboard/home.css' %}?v=5.1">
-    <script src="{% static 'js/dashboard/home.js' %}?v=5.0" defer></script>
+    <link rel="stylesheet" href="{% static 'css/dashboard/home.css' %}?v=6.0">
+    <script src="{% static 'js/dashboard/home.js' %}?v=6.0" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -15,7 +15,7 @@
         <a href="{% url 'dashboard:dashboard' %}" class="brand-title">
             {% include "partials/brand_logo.html" %}
             <span class="brand-name">OfficeSync</span>
-            <span class="brand-sub">Live Board</span>
+            <span class="brand-sub">{% if is_faculty %}Status Manager{% else %}Live Board{% endif %}</span>
         </a>
 
         <!-- Search Bar -->
@@ -28,7 +28,7 @@
 
         <!-- Right User Actions -->
         <div class="user-actions">
-            {% if request.user.is_staff or request.user.is_superuser or request.user.faculty_profile or request.user.role == 'FACULTY' %}
+            {% if is_faculty %}
                 <span class="role-badge-btn role-badge-faculty">FACULTY</span>
             {% else %}
                 <span class="role-badge-btn role-badge-student">STUDENT</span>
@@ -47,40 +47,43 @@
     <!-- Main Board Area -->
     <main class="board-container">
 
-        <!-- FACULTY DASHBOARD VIEW: My Status Panel -->
-        {% if request.user.is_staff or request.user.is_superuser or request.user.faculty_profile or request.user.role == 'FACULTY' %}
+        {% if is_faculty %}
+        <!-- STATUS MANAGER (Faculty only) -->
         <section class="admin-panel">
             <div class="panel-header-title">
                 <span class="red-dot"></span>
-                <span>My Status Panel</span>
-                <span class="panel-sub-label">Faculty Access</span>
+                <span>Status Manager</span>
+                <span class="panel-sub-label">Faculty access &middot; one click to update</span>
             </div>
 
-            <form method="post" action="" class="status-form-grid">
+            <!-- One-click status toggle -->
+            <form method="post" action="" class="quick-status" aria-label="Set my status">
+                {% csrf_token %}
+                {% for opt in status_options %}
+                <button type="submit" name="status" value="{{ opt.value }}"
+                        class="quick-btn quick-{{ opt.value|lower }}{% if my_status.status == opt.value %} active{% endif %}"
+                        aria-pressed="{% if my_status.status == opt.value %}true{% else %}false{% endif %}">
+                    <i class="fa-solid {{ opt.icon }}" aria-hidden="true"></i> {{ opt.label }}
+                </button>
+                {% endfor %}
+            </form>
+
+            <!-- Room number and "Back at..." note -->
+            <form method="post" action="" class="details-form-grid">
                 {% csrf_token %}
                 <div class="field-group">
-                    <label for="status-select">Status</label>
-                    <select name="status" id="status-select">
-                        <option value="IN_OFFICE" {% if my_status.status == 'IN_OFFICE' %}selected{% endif %}>In-Office</option>
-                        <option value="IN_CLASS" {% if my_status.status == 'IN_CLASS' %}selected{% endif %}>In-Class</option>
-                        <option value="ON_BREAK" {% if my_status.status == 'ON_BREAK' %}selected{% endif %}>On-Break</option>
-                        <option value="OUT" {% if my_status.status == 'OUT' %}selected{% endif %}>Out</option>
-                    </select>
+                    <label for="room-input">Current room number</label>
+                    <input type="text" name="room_number" id="room-input" maxlength="50" value="{{ my_status.room_number|default:'' }}" placeholder="Rm 204">
                 </div>
 
                 <div class="field-group">
-                    <label for="room-input">Room Number</label>
-                    <input type="text" name="room_number" id="room-input" value="{{ my_status.room_number|default:'' }}" placeholder="Rm 204">
-                </div>
-
-                <div class="field-group">
-                    <label for="back-at-time">Back at</label>
+                    <label for="back-at-time">Back at... (optional)</label>
                     <input type="time" name="back_at" id="back-at-time" value="{{ back_at_24h|default:'' }}">
                 </div>
 
                 <div class="field-group submit-group">
                     <label class="sr-only">Save</label>
-                    <button type="submit" class="update-btn-red"><i class="fa-solid" aria-hidden="true"></i> Update Status</button>
+                    <button type="submit" class="update-btn-red">Save details</button>
                 </div>
             </form>
         </section>
@@ -98,7 +101,7 @@
                 <span>Available Now</span>
                 <span class="panel-sub-label">Faculty currently In-Office</span>
             </div>
-            <div class="available-chips">
+            <div class="available-chips" id="available-chips">
                 {% for f in available_now %}
                 <span class="available-chip">
                     <strong>{{ f.user.first_name }} {{ f.user.last_name|default:f.user.username }}</strong>
@@ -121,6 +124,7 @@
             </div>
             <div class="faculty-counter" aria-live="polite">
                 Showing <span id="visible-faculty-count">{{ faculty_list|length }}</span> of <span id="total-faculty-count">{{ faculty_list|length }}</span> faculty
+                <span class="refresh-note">&middot; auto-refreshes every 30s</span>
             </div>
         </div>
 
@@ -142,81 +146,25 @@
                     <div class="card-middle">
                         <span class="room-info"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ item.room_number|default:"Room not set" }}</span>
                         <span class="badge-solid badge-{{ item.status|lower }}">
-                            {{ item.get_status_display|default:item.status }}
+                            <i class="fa-solid {{ item.icon_class }}" aria-hidden="true"></i> {{ item.get_status_display|default:item.status }}
                         </span>
                     </div>
 
                     <div class="back-at-text {% if not item.back_at %}empty{% endif %}">
                         {% if item.back_at %}<i class="fa-regular fa-clock" aria-hidden="true"></i> Back at {{ item.back_at }}{% else %}&nbsp;{% endif %}
                     </div>
+
+                    {% if item.faculty.office_hours %}
+                    <div class="office-hours" title="Default office hours: {{ item.faculty.office_hours }}">
+                        <i class="fa-regular fa-calendar-check" aria-hidden="true"></i> {{ item.faculty.office_hours }}
+                    </div>
+                    {% endif %}
+
+                    <div class="updated-at" data-updated="{{ item.updated_at|date:'c' }}">Updated {{ item.updated_at|timesince }} ago</div>
                 </div>
             </div>
             {% empty %}
-            <!-- Demo fallback grid if database is empty -->
-            <div class="faculty-card status-in_office" data-status="IN_OFFICE" data-search="Dr. Sarah Chen Computer Science">
-                <div class="card-top">
-                    <div class="avatar-circle" style="background-color:#2563eb;">SC</div>
-                    <div class="card-identity">
-                        <h4 class="prof-name">Dr. Sarah Chen</h4>
-                        <p class="prof-dept">Computer Science</p>
-                    </div>
-                </div>
-                <div class="card-bottom">
-                    <div class="card-middle">
-                        <span class="room-info"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Rm 204</span>
-                        <span class="badge-solid badge-in_office">IN-OFFICE</span>
-                    </div>
-                    <div class="back-at-text empty">&nbsp;</div>
-                </div>
-            </div>
-            <div class="faculty-card status-in_class" data-status="IN_CLASS" data-search="Prof. James Okafor Computer Science">
-                <div class="card-top">
-                    <div class="avatar-circle" style="background-color:#7c3aed;">JO</div>
-                    <div class="card-identity">
-                        <h4 class="prof-name">Prof. James Okafor</h4>
-                        <p class="prof-dept">Computer Science</p>
-                    </div>
-                </div>
-                <div class="card-bottom">
-                    <div class="card-middle">
-                        <span class="room-info"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Rm 117</span>
-                        <span class="badge-solid badge-in_class">IN-CLASS</span>
-                    </div>
-                    <div class="back-at-text"><i class="fa-regular fa-clock" aria-hidden="true"></i> Back at 2:30 PM</div>
-                </div>
-            </div>
-            <div class="faculty-card status-on_break" data-status="ON_BREAK" data-search="Dr. Mia Torres Mathematics">
-                <div class="card-top">
-                    <div class="avatar-circle" style="background-color:#db2777;">MT</div>
-                    <div class="card-identity">
-                        <h4 class="prof-name">Dr. Mia Torres</h4>
-                        <p class="prof-dept">Mathematics</p>
-                    </div>
-                </div>
-                <div class="card-bottom">
-                    <div class="card-middle">
-                        <span class="room-info"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Rm 308</span>
-                        <span class="badge-solid badge-on_break">ON-BREAK</span>
-                    </div>
-                    <div class="back-at-text"><i class="fa-regular fa-clock" aria-hidden="true"></i> Back at 1:45 PM</div>
-                </div>
-            </div>
-            <div class="faculty-card status-out" data-status="OUT" data-search="Prof. David Kim Physics">
-                <div class="card-top">
-                    <div class="avatar-circle" style="background-color:#059669;">DK</div>
-                    <div class="card-identity">
-                        <h4 class="prof-name">Prof. David Kim</h4>
-                        <p class="prof-dept">Physics</p>
-                    </div>
-                </div>
-                <div class="card-bottom">
-                    <div class="card-middle">
-                        <span class="room-info"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Rm 221</span>
-                        <span class="badge-solid badge-out">OUT</span>
-                    </div>
-                    <div class="back-at-text"><i class="fa-regular fa-clock" aria-hidden="true"></i> Back at 3:00 PM</div>
-                </div>
-            </div>
+            <p class="no-faculty">No faculty have registered yet.</p>
             {% endfor %}
         </section>
 

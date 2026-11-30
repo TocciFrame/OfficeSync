@@ -4,7 +4,7 @@
 {% block title %}OfficeSync - User Profile{% endblock %}
 
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'css/user_profile/profile.css' %}?v=4.4">
+    <link rel="stylesheet" href="{% static 'css/user_profile/profile.css' %}?v=5.0">
 {% endblock %}
 
 {% block content %}
@@ -24,53 +24,63 @@
                     <h1 class="profile-title">
                         {% if user.first_name %}{{ user.first_name }} {{ user.last_name }}{% else %}{{ user.username }}{% endif %}
                     </h1>
-                    <span class="role-tag-red">
-                        {% if is_faculty or request.user.is_staff or request.user.is_superuser %}
-                            Faculty
-                        {% else %}
-                            Student
-                        {% endif %}
-                    </span>
+                    <span class="role-tag-red">{% if is_faculty %}Faculty{% else %}Student{% endif %}</span>
                 </div>
             </div>
 
+            {% if form %}
             <form method="post" action="">
                 {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <p class="field-error">{{ form.non_field_errors.0 }}</p>
+                {% endif %}
+
                 <div class="form-grid-2">
                     <div class="form-field-item">
-                        <label>First Name</label>
-                        <input type="text" name="first_name" value="{{ user.first_name|default:'' }}" placeholder="First Name">
+                        <label for="{{ form.first_name.id_for_label }}">First Name</label>
+                        {{ form.first_name }}
+                        {% for e in form.first_name.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
                     </div>
                     <div class="form-field-item">
-                        <label>Last Name</label>
-                        <input type="text" name="last_name" value="{{ user.last_name|default:'' }}" placeholder="Last Name">
+                        <label for="{{ form.last_name.id_for_label }}">Last Name</label>
+                        {{ form.last_name }}
+                        {% for e in form.last_name.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-field-item">
+                        <label>Institutional Email</label>
+                        <input type="email" value="{{ user.email }}" readonly>
+                    </div>
+                    <div class="form-field-item">
+                        <label>School ID#</label>
+                        <input type="text" value="{{ profile.school_id|default:'' }}" readonly>
                     </div>
                 </div>
 
                 <div class="form-field-item">
-                    <label>Institutional Email</label>
-                    <input type="email" name="email" value="{{ user.email|default:'' }}" placeholder="name@university.edu">
+                    <label for="{{ form.department.id_for_label }}">Department</label>
+                    {{ form.department }}
+                    {% for e in form.department.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
                 </div>
 
+                {% if is_faculty %}
                 <div class="form-field-item">
-                    <label>Department</label>
-                    <input type="text" name="department" value="{{ profile.department|default:'' }}" placeholder="e.g. Computer Science">
+                    <label for="{{ form.office_hours.id_for_label }}">Default Office Hours</label>
+                    {{ form.office_hours }}
+                    <span class="field-hint">Shown on your card on the live board.</span>
+                    {% for e in form.office_hours.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
                 </div>
-
-                <div class="form-field-item">
-                    <label> Office Hours</label>
-                    <textarea name="office_hours" rows="3" placeholder="Monday/Wednesday 2:00–4:00 PM, Thursday 10:00 AM–12:00 PM, or by appointment">{{ profile.office_hours|default:'' }}</textarea>
-                </div>
-
-                <div class="form-field-item">
-                    <label>Bio</label>
-                    <textarea name="bio" rows="3" placeholder="Brief introduction, specialization, or courses taught...">{{ profile.bio|default:'' }}</textarea>
-                </div>
+                {% endif %}
 
                 <div class="save-btn-container">
                     <button type="submit" class="save-profile-btn">Save Profile</button>
                 </div>
             </form>
+            {% else %}
+            <p class="field-hint">No student or faculty profile is linked to this account.</p>
+            {% endif %}
         </div>
     </div>
 {% endblock %}

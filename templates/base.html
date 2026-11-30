@@ -1,16 +1,23 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en"{% if user.settings.dark_mode %} class="dark"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}OfficeSync{% endblock %}</title>
-    <script src="{% static 'js/theme-init.js' %}?v=1.0"></script>
     <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=1.0">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=1.0">
     {% block extra_head %}{% endblock %}
 </head>
 <body>
+{% if messages %}
+<div class="flash-stack" role="status" id="flash-stack">
+    {% for message in messages %}
+    <div class="flash flash-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+</div>
+<script>setTimeout(function () { var f = document.getElementById('flash-stack'); if (f) f.remove(); }, 4000);</script>
+{% endif %}
 {% block content %}{% endblock %}
 </body>
 </html>

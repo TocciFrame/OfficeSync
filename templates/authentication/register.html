@@ -66,6 +66,7 @@
             <div class="form-group">
                 <label>Institutional Email</label>
                 {{ form.email }}
+                {% if email_domains %}<span class="field-hint">Only {% for d in email_domains %}@{{ d }}{% if not forloop.last %}, {% endif %}{% endfor %} addresses can register.</span>{% endif %}
                 {% if form.email.errors %}
                     <span class="field-error">{{ form.email.errors.0 }}</span>
                 {% endif %}

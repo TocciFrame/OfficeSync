@@ -1,13 +1,37 @@
 /**
- * OfficeSync - Dashboard filtering, live search and counts
+ * OfficeSync - Dashboard: filtering, live search, counts, auto-refresh
  */
 (function () {
     'use strict';
 
+    var REFRESH_MS = 30000;      // re-fetch the board every 30 seconds
+    var STALE_HOURS = 8;         // flag statuses older than this as possibly outdated
     var activeStatus = 'all';
 
     function cards() {
         return document.querySelectorAll('#faculty-grid .faculty-card');
+    }
+
+    function relTime(iso) {
+        var then = new Date(iso).getTime();
+        if (isNaN(then)) return null;
+        var secs = Math.max(0, Math.floor((Date.now() - then) / 1000));
+        var text;
+        if (secs < 60) text = 'just now';
+        else if (secs < 3600) text = Math.floor(secs / 60) + ' min ago';
+        else if (secs < 86400) text = Math.floor(secs / 3600) + ' hr ago';
+        else text = Math.floor(secs / 86400) + ' day' + (secs >= 172800 ? 's' : '') + ' ago';
+        return { text: text, hours: secs / 3600 };
+    }
+
+    function updateTimes() {
+        document.querySelectorAll('.updated-at[data-updated]').forEach(function (el) {
+            var r = relTime(el.dataset.updated);
+            if (!r) return;
+            var stale = r.hours >= STALE_HOURS;
+            el.textContent = 'Updated ' + r.text + (stale ? ' \u00b7 may be outdated' : '');
+            el.classList.toggle('stale', stale);
+        });
     }
 
     function apply() {
@@ -42,6 +66,8 @@
 
         var empty = document.getElementById('empty-state');
         if (empty) empty.hidden = visible !== 0 || total === 0;
+
+        updateTimes();
     }
 
     function setStatus(status) {
@@ -52,6 +78,32 @@
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         apply();
+    }
+
+    // Swap one section of the page with the freshly fetched copy.
+    function swap(id, doc) {
+        var cur = document.getElementById(id);
+        var next = doc.getElementById(id);
+        if (cur && next) cur.innerHTML = next.innerHTML;
+    }
+
+    function refreshBoard() {
+        if (document.hidden) return;
+        fetch(window.location.href, {
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+            .then(function (r) {
+                if (!r.ok || r.redirected) throw new Error('not refreshed');
+                return r.text();
+            })
+            .then(function (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                swap('faculty-grid', doc);
+                swap('available-chips', doc);
+                apply();
+            })
+            .catch(function () { /* keep showing the current board */ });
     }
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -89,5 +141,9 @@
         }
 
         apply();
+        setInterval(refreshBoard, REFRESH_MS);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) refreshBoard();
+        });
     });
 })();
